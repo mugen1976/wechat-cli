@@ -1,4 +1,4 @@
-"""应用上下文 — 单例持有配置、缓存、密钥等共享状态"""
+"""설정, 캐시, 키를 보관하는 단일 애플리케이션 컨텍스트"""
 
 import atexit
 import json
@@ -11,7 +11,7 @@ from .messages import find_msg_db_keys
 
 
 class AppContext:
-    """每次 CLI 调用初始化一次，被所有命令共享。"""
+    """CLI를 실행할 때 한 번 초기화하며 모든 명령에서 공유합니다."""
 
     def __init__(self, config_path=None):
         self.cfg = load_config(config_path)
@@ -21,8 +21,8 @@ class AppContext:
 
         if not os.path.exists(self.keys_file):
             raise FileNotFoundError(
-                f"密钥文件不存在: {self.keys_file}\n"
-                "请运行: wechat-cli init"
+                f"키 파일이 없습니다: {self.keys_file}\n"
+                "wechat-cli init을 실행하세요"
             )
 
         with open(self.keys_file, encoding="utf-8") as f:
@@ -33,7 +33,7 @@ class AppContext:
 
         self.msg_db_keys = find_msg_db_keys(self.all_keys)
 
-        # 确保状态目录存在
+        # 상태 디렉터리 생성 확인
         os.makedirs(STATE_DIR, exist_ok=True)
 
     def display_name_fn(self, username, names):

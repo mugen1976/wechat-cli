@@ -1,4 +1,4 @@
-"""unread 命令 — 查看未读会话"""
+"""unread 명령 — 읽지 않은 대화 보기"""
 
 import os
 import sqlite3
@@ -13,23 +13,23 @@ from ..output.formatter import output
 
 
 @click.command("unread")
-@click.option("--limit", default=50, help="返回的会话数量")
-@click.option("--format", "fmt", default="json", type=click.Choice(["json", "text"]), help="输出格式")
+@click.option("--limit", default=50, help="반환할 대화 수")
+@click.option("--format", "fmt", default="json", type=click.Choice(["json", "text"]), help="출력 형식")
 @click.pass_context
 def unread(ctx, limit, fmt):
-    """查看未读会话
+    """읽지 않은 대화 보기
 
     \b
-    示例:
-      wechat-cli unread                # 查看所有未读会话
-      wechat-cli unread --limit 10     # 最多显示 10 个
-      wechat-cli unread --format text  # 纯文本输出
+    예시
+      wechat-cli unread                # 읽지 않은 모든 대화 보기
+      wechat-cli unread --limit 10     # 최대 10개 표시
+      wechat-cli unread --format text  # 일반 텍스트로 출력
     """
     app = ctx.obj
 
     path = app.cache.get(os.path.join("session", "session.db"))
     if not path:
-        click.echo("错误: 无法解密 session.db", err=True)
+        click.echo("오류: session.db를 복호화할 수 없습니다", err=True)
         ctx.exit(3)
 
     names = get_contact_names(app.cache, app.decrypted_dir)
@@ -50,7 +50,7 @@ def unread(ctx, limit, fmt):
         is_group = '@chatroom' in username
 
         if isinstance(summary, bytes):
-            summary = decompress_content(summary, 4) or '(压缩内容)'
+            summary = decompress_content(summary, 4) or '(압축된 내용)'
         if isinstance(summary, str) and ':\n' in summary:
             summary = summary.split(':\n', 1)[1]
 
@@ -74,17 +74,17 @@ def unread(ctx, limit, fmt):
         output(results, 'json')
     else:
         if not results:
-            output("没有未读消息", 'text')
+            output("읽지 않은 메시지가 없습니다", 'text')
             return
         lines = []
         for r in results:
             entry = f"[{r['time']}] {r['chat']}"
             if r['is_group']:
-                entry += " [群]"
-            entry += f" ({r['unread']}条未读)"
+                entry += " [그룹]"
+            entry += f" ({r['unread']}개 읽지 않음)"
             entry += f"\n  {r['msg_type']}: "
             if r['sender']:
                 entry += f"{r['sender']}: "
             entry += r['last_message']
             lines.append(entry)
-        output(f"未读会话（{len(results)} 个）:\n\n" + "\n\n".join(lines), 'text')
+        output(f"읽지 않은 대화 {len(results)}개\n\n" + "\n\n".join(lines), 'text')

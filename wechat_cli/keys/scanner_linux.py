@@ -1,4 +1,4 @@
-"""Linux 密钥提取 — 通过 /proc 读取微信进程内存"""
+"""Linux 키 추출 — /proc에서 위챗 프로세스 메모리 읽기"""
 
 import functools
 import os
@@ -23,7 +23,7 @@ _INTERPRETER_PREFIXES = ("python", "bash", "sh", "zsh", "node", "perl", "ruby")
 
 
 def _is_wechat_process(pid):
-    """检查 pid 是否为微信进程。"""
+    """pid가 위챗 프로세스인지 확인합니다."""
     if pid == os.getpid():
         return False
     try:
@@ -41,7 +41,7 @@ def _is_wechat_process(pid):
 
 
 def _get_pids():
-    """返回所有疑似微信主进程的 (pid, rss_kb) 列表，按内存降序。"""
+    """위챗 주 프로세스 후보의 (pid, rss_kb) 목록을 메모리 사용량 내림차순으로 반환합니다."""
     pids = []
     for pid_str in os.listdir("/proc"):
         if not pid_str.isdigit():
@@ -58,7 +58,7 @@ def _get_pids():
             continue
 
     if not pids:
-        raise RuntimeError("未检测到 Linux 微信进程")
+        raise RuntimeError("Linux에서 위챗 프로세스를 찾을 수 없습니다")
 
     pids.sort(key=lambda item: item[1], reverse=True)
     for pid, rss_kb in pids:
@@ -72,7 +72,7 @@ _SKIP_PATH_PREFIXES = ("/usr/lib/", "/lib/", "/usr/share/")
 
 
 def _get_readable_regions(pid):
-    """解析 /proc/<pid>/maps，返回可读内存区域列表。"""
+    """/proc/<pid>/maps를 파싱하여 읽을 수 있는 메모리 영역 목록을 반환합니다."""
     regions = []
     with open(f"/proc/{pid}/maps") as f:
         for line in f:
@@ -100,7 +100,7 @@ def _get_readable_regions(pid):
 
 
 def _check_permissions():
-    """检查是否有读取进程内存的权限。"""
+    """프로세스 메모리 읽기 권한을 확인합니다."""
     if os.geteuid() == 0:
         return
     try:
@@ -115,34 +115,34 @@ def _check_permissions():
     except (OSError, ValueError):
         pass
     raise RuntimeError(
-        "需要 root 权限或 CAP_SYS_PTRACE 才能读取进程内存\n"
-        "请使用: sudo wechat-cli init\n"
-        "或授予 capability: sudo setcap cap_sys_ptrace=ep $(which python3)"
+        "프로세스 메모리를 읽으려면 root 권한 또는 CAP_SYS_PTRACE가 필요합니다\n"
+        "다음 명령을 사용하세요: sudo wechat-cli init\n"
+        "또는 다음 명령으로 권한을 부여하세요: sudo setcap cap_sys_ptrace=ep $(which python3)"
     )
 
 
 def extract_keys(db_dir, output_path, pid=None):
-    """提取 Linux 微信数据库密钥。
+    """Linux 위챗 데이터베이스 키를 추출합니다.
 
     Args:
-        db_dir: 微信数据库目录
-        output_path: all_keys.json 输出路径
-        pid: 可选，指定 PID（默认自动检测）
+        db_dir: 위챗 데이터베이스 디렉터리
+        output_path: all_keys.json 출력 경로
+        pid: 선택 사항. 지정할 PID (기본값은 자동 감지)
 
     Returns:
-        dict: salt_hex -> enc_key_hex 映射
+        dict: salt_hex -> enc_key_hex 매핑
     """
     _check_permissions()
 
     print("=" * 60)
-    print("  提取 Linux 微信数据库密钥（内存扫描）")
+    print("  Linux 위챗 데이터베이스 키 추출 (메모리 스캔)")
     print("=" * 60)
 
     db_files, salt_to_dbs = collect_db_files(db_dir)
     if not db_files:
-        raise RuntimeError(f"在 {db_dir} 未找到可解密的 .db 文件")
+        raise RuntimeError(f"{db_dir}에서 복호화할 수 있는 .db 파일을 찾지 못했습니다")
 
-    print(f"\n找到 {len(db_files)} 个数据库, {len(salt_to_dbs)} 个不同的 salt")
+    print(f"\n데이터베이스 {len(db_files)}개와 서로 다른 솔트 {len(salt_to_dbs)}개를 찾았습니다")
     for salt_hex, dbs in sorted(salt_to_dbs.items(), key=lambda x: len(x[1]), reverse=True):
         print(f"  salt {salt_hex}: {', '.join(dbs)}")
 
@@ -158,28 +158,28 @@ def extract_keys(db_dir, output_path, pid=None):
         try:
             regions = _get_readable_regions(pid_val)
         except PermissionError:
-            print(f"[WARN] 无法读取 /proc/{pid_val}/maps，权限不足，跳过")
+            print(f"[WARN] 읽을 수 없음: /proc/{pid_val}/maps (권한 부족으로 건너뜀)")
             continue
         except (FileNotFoundError, ProcessLookupError):
-            print(f"[WARN] PID {pid_val} 已退出，跳过")
+            print(f"[WARN] PID {pid_val} 종료됨 (건너뜀)")
             continue
 
         total_bytes = sum(s for _, s in regions)
         total_mb = total_bytes / 1024 / 1024
-        print(f"\n[*] 扫描 PID={pid_val} ({total_mb:.0f}MB, {len(regions)} 区域)")
+        print(f"\n[*] 스캔 중 PID={pid_val} ({total_mb:.0f}MB, {len(regions)}개 영역)")
 
         scanned_bytes = 0
         try:
             mem = open(f"/proc/{pid_val}/mem", "rb")
         except PermissionError:
-            print(f"[WARN] 无法打开 /proc/{pid_val}/mem，权限不足，跳过")
+            print(f"[WARN] 열 수 없음: /proc/{pid_val}/mem (권한 부족으로 건너뜀)")
             continue
         except (FileNotFoundError, ProcessLookupError):
-            print(f"[WARN] PID {pid_val} 已退出，跳过")
+            print(f"[WARN] PID {pid_val} 종료됨 (건너뜀)")
             continue
 
         if not _is_wechat_process(pid_val):
-            print(f"[WARN] PID {pid_val} 已不是微信进程，跳过")
+            print(f"[WARN] PID {pid_val} 위챗 프로세스가 아니므로 건너뜀")
             mem.close()
             continue
 
@@ -208,11 +208,11 @@ def extract_keys(db_dir, output_path, pid=None):
             mem.close()
 
         if not remaining_salts:
-            print(f"\n[+] 所有密钥已找到，跳过剩余进程")
+            print(f"\n[+] 모든 키를 찾았습니다. 나머지 프로세스를 건너뜁니다")
             break
 
     elapsed = time.time() - t0
-    print(f"\n扫描完成: {elapsed:.1f}s, {len(pids)} 个进程, {all_hex_matches} hex 模式")
+    print(f"\n스캔 완료: {elapsed:.1f}s, {len(pids)}개 프로세스, {all_hex_matches}개 16진수 패턴")
 
     cross_verify_keys(db_files, salt_to_dbs, key_map, print)
     return save_results(db_files, salt_to_dbs, key_map, output_path, print)

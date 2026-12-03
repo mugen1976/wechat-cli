@@ -1,4 +1,4 @@
-"""get-recent-sessions 命令"""
+"""get-recent-sessions 명령"""
 
 import os
 import sqlite3
@@ -13,23 +13,23 @@ from ..output.formatter import output
 
 
 @click.command("sessions")
-@click.option("--limit", default=20, help="返回的会话数量")
-@click.option("--format", "fmt", default="json", type=click.Choice(["json", "text"]), help="输出格式")
+@click.option("--limit", default=20, help="반환할 대화 수")
+@click.option("--format", "fmt", default="json", type=click.Choice(["json", "text"]), help="출력 형식")
 @click.pass_context
 def sessions(ctx, limit, fmt):
-    """获取最近会话列表
+    """최근 대화 목록 가져오기
 
     \b
-    示例:
-      wechat-cli sessions                # 默认返回最近 20 个会话 (JSON)
-      wechat-cli sessions --limit 10     # 最近 10 个会话
-      wechat-cli sessions --format text  # 纯文本输出
+    예시
+      wechat-cli sessions                # 기본값으로 최근 대화 20개 반환 (JSON)
+      wechat-cli sessions --limit 10     # 최근 대화 10개
+      wechat-cli sessions --format text  # 일반 텍스트로 출력
     """
     app = ctx.obj
 
     path = app.cache.get(os.path.join("session", "session.db"))
     if not path:
-        click.echo("错误: 无法解密 session.db", err=True)
+        click.echo("오류: session.db를 복호화할 수 없습니다", err=True)
         ctx.exit(3)
 
     names = get_contact_names(app.cache, app.decrypted_dir)
@@ -50,7 +50,7 @@ def sessions(ctx, limit, fmt):
         is_group = '@chatroom' in username
 
         if isinstance(summary, bytes):
-            summary = decompress_content(summary, 4) or '(压缩内容)'
+            summary = decompress_content(summary, 4) or '(압축된 내용)'
         if isinstance(summary, str) and ':\n' in summary:
             summary = summary.split(':\n', 1)[1]
 
@@ -77,12 +77,12 @@ def sessions(ctx, limit, fmt):
         for r in results:
             entry = f"[{r['time']}] {r['chat']}"
             if r['is_group']:
-                entry += " [群]"
+                entry += " [그룹]"
             if r['unread'] > 0:
-                entry += f" ({r['unread']}条未读)"
+                entry += f" ({r['unread']}개 읽지 않음)"
             entry += f"\n  {r['msg_type']}: "
             if r['sender']:
                 entry += f"{r['sender']}: "
             entry += r['last_message']
             lines.append(entry)
-        output(f"最近 {len(results)} 个会话:\n\n" + "\n\n".join(lines), 'text')
+        output(f"최근 대화 {len(results)}개\n\n" + "\n\n".join(lines), 'text')

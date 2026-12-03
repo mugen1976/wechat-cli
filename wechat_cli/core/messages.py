@@ -1,4 +1,4 @@
-"""消息查询 — 分表查找、分页、格式化"""
+"""메시지 조회. 테이블별 검색, 페이지 나누기, 출력 형식 지정"""
 
 import hashlib
 import os
@@ -18,7 +18,7 @@ _XML_PARSE_MAX_LEN = 20000
 _QUERY_LIMIT_MAX = 500
 _HISTORY_QUERY_BATCH_SIZE = 500
 
-# 消息类型过滤映射: 名称 -> (base_type,) 或 (base_type, sub_type)
+# 메시지 유형 필터 매핑: 이름 -> (base_type,) 또는 (base_type, sub_type)
 MSG_TYPE_FILTERS = {
     'text': (1,),
     'image': (3,),
@@ -34,7 +34,7 @@ MSG_TYPE_FILTERS = {
 MSG_TYPE_NAMES = list(MSG_TYPE_FILTERS.keys())
 
 
-# ---- 消息 DB 发现 ----
+# ---- 메시지 데이터베이스 찾기 ----
 
 def find_msg_db_keys(all_keys):
     return sorted([
@@ -76,7 +76,7 @@ def _find_msg_tables_for_user(username, msg_db_keys, cache):
     return matches
 
 
-# ---- 消息类型 ----
+# ---- 메시지 유형 ----
 
 def _split_msg_type(t):
     try:
@@ -91,13 +91,13 @@ def _split_msg_type(t):
 def format_msg_type(t):
     base_type, _ = _split_msg_type(t)
     return {
-        1: '文本', 3: '图片', 34: '语音', 42: '名片',
-        43: '视频', 47: '表情', 48: '位置', 49: '链接/文件',
-        50: '通话', 10000: '系统', 10002: '撤回',
+        1: '텍스트', 3: '이미지', 34: '음성', 42: '연락처 카드',
+        43: '동영상', 47: '스티커', 48: '위치', 49: '링크/파일',
+        50: '통화', 10000: '시스템', 10002: '보내기 취소',
     }.get(base_type, f'type={t}')
 
 
-# ---- 内容解压 ----
+# ---- 내용 압축 해제 ----
 
 def decompress_content(content, ct):
     if ct and ct == 4 and isinstance(content, bytes):
@@ -113,13 +113,13 @@ def decompress_content(content, ct):
     return content
 
 
-# ---- 内容解析 ----
+# ---- 내용 파싱 ----
 
 def _parse_message_content(content, local_type, is_group):
     if content is None:
         return '', ''
     if isinstance(content, bytes):
-        return '', '(二进制内容)'
+        return '', '(바이너리 내용)'
     sender = ''
     text = content
     if is_group and ':\n' in content:
@@ -171,9 +171,9 @@ def _format_app_message_text(content, local_type, is_group, chat_username, chat_
             ref_content = _collapse_text(ref.findtext('content') or '')
         if len(ref_content) > 160:
             ref_content = ref_content[:160] + "..."
-        quote_text = title or "[引用消息]"
+        quote_text = title or "[인용 메시지]"
         if ref_content:
-            prefix = f"回复 {ref_display_name}: " if ref_display_name else "回复: "
+            prefix = f"답장 {ref_display_name}: " if ref_display_name else "답장: "
             quote_text += f"\n  ↳ {prefix}{ref_content}"
         return quote_text
     if app_type == 6:
@@ -188,19 +188,19 @@ def _format_app_message_text(content, local_type, is_group, chat_username, chat_
                     if os.path.isdir(file_dir):
                         target = os.path.join(file_dir, title)
                         if os.path.isfile(target):
-                            return f"[文件] {title}\n  {target}"
+                            return f"[파일] {title}\n  {target}"
                         # Fuzzy match
                         for f in os.listdir(file_dir):
                             if title in f or f in title:
-                                return f"[文件] {title}\n  {os.path.join(file_dir, f)}"
-        return f"[文件] {title}" if title else "[文件]"
+                                return f"[파일] {title}\n  {os.path.join(file_dir, f)}"
+        return f"[파일] {title}" if title else "[파일]"
     if app_type == 5:
-        return f"[链接] {title}" if title else "[链接]"
+        return f"[링크] {title}" if title else "[링크]"
     if app_type in (33, 36, 44):
-        return f"[小程序] {title}" if title else "[小程序]"
+        return f"[미니 프로그램] {title}" if title else "[미니 프로그램]"
     if title:
-        return f"[链接/文件] {title}"
-    return "[链接/文件]"
+        return f"[링크/파일] {title}"
+    return "[링크/파일]"
 
 
 def _format_voip_message_text(content):
@@ -208,32 +208,32 @@ def _format_voip_message_text(content):
         return None
     root = _parse_xml_root(content)
     if root is None:
-        return "[通话]"
+        return "[통화]"
     raw_text = _collapse_text(root.findtext('.//msg') or '')
     if not raw_text:
-        return "[通话]"
+        return "[통화]"
     status_map = {
-        'Canceled': '已取消', 'Line busy': '对方忙线',
-        'Call not answered': '未接听', "Call wasn't answered": '未接听',
+        'Canceled': '취소됨', 'Line busy': '상대방 통화 중',
+        'Call not answered': '응답 없음', "Call wasn't answered": '응답 없음',
     }
     if raw_text.startswith('Duration:'):
         duration = raw_text.split(':', 1)[1].strip()
-        return f"[通话] 通话时长 {duration}" if duration else "[通话]"
-    return f"[通话] {status_map.get(raw_text, raw_text)}"
+        return f"[통화] 통화 시간 {duration}" if duration else "[통화]"
+    return f"[통화] {status_map.get(raw_text, raw_text)}"
 
 
 def _resolve_media_path(db_dir, content, local_type, create_time_ts, chat_username=None):
-    """尝试解析媒体文件在磁盘上的路径。
+    """디스크에서 미디어 파일 경로를 찾습니다.
 
     Args:
-        db_dir: 微信 db_storage 目录
-        content: 解压后的 message_content
-        local_type: 消息类型
-        create_time_ts: 消息时间戳
-        chat_username: 聊天对象 username（用于定位 attach 子目录）
+        db_dir: 위챗 db_storage 디렉터리
+        content: 압축을 푼 message_content
+        local_type: 메시지 유형
+        create_time_ts: 메시지 타임스탬프
+        chat_username: 대화 상대의 username (attach 하위 디렉터리를 찾는 데 사용)
 
     Returns:
-        (path, exists) 元组，path 为 None 表示无法解析
+        (path, exists) 튜플. 경로를 찾을 수 없으면 path가 None입니다.
     """
     base_type = local_type & 0xFFFFFFFF
     wechat_base = os.path.dirname(db_dir)
@@ -245,7 +245,7 @@ def _resolve_media_path(db_dir, content, local_type, create_time_ts, chat_userna
     dt = datetime.fromtimestamp(create_time_ts)
     date_prefix = dt.strftime("%Y-%m")
 
-    # 文件消息 (type 49, sub 6): msg/file/YYYY-MM/filename
+    # 파일 메시지 (type 49, sub 6): msg/file/YYYY-MM/filename
     if base_type == 49 and content:
         root = _parse_xml_root(content)
         if root is not None:
@@ -257,25 +257,25 @@ def _resolve_media_path(db_dir, content, local_type, create_time_ts, chat_userna
                     if title:
                         file_dir = os.path.join(msg_dir, "file", date_prefix)
                         if os.path.isdir(file_dir):
-                            # 精确匹配文件名
+                            # 파일명이 정확히 일치하는 항목 찾기
                             target = os.path.join(file_dir, title)
                             if os.path.isfile(target):
                                 return target, True
-                            # 模糊匹配（文件名可能有细微差异）
+                            # 파일명이 조금 다른 항목도 검색
                             for f in os.listdir(file_dir):
                                 if title in f or f in title:
                                     return os.path.join(file_dir, f), True
         return None, False
 
-    # 图片消息 (type 3): msg/attach/<hash>/YYYY-MM/Img/*.dat
-    # 视频/语音消息: msg/video/YYYY-MM/ 或 msg/attach/
+    # 이미지 메시지 (type 3): msg/attach/<hash>/YYYY-MM/Img/*.dat
+    # 동영상/음성 메시지: msg/video/YYYY-MM/ 또는 msg/attach/
     if base_type in (3, 34, 43):
-        # 搜索 attach 目录下对应月份的文件
+        # attach 디렉터리에서 해당 월의 파일 검색
         attach_dir = os.path.join(msg_dir, "attach")
         if not os.path.isdir(attach_dir):
             return None, False
 
-        # 尝试用 chat_username 的 MD5 匹配 attach 子目录
+        # chat_username의 MD5로 attach 하위 디렉터리 검색
         target_hash = None
         if chat_username:
             h = hashlib.md5(chat_username.encode()).hexdigest()
@@ -283,7 +283,7 @@ def _resolve_media_path(db_dir, content, local_type, create_time_ts, chat_userna
             if os.path.isdir(candidate):
                 target_hash = h
 
-        # 限定搜索范围：目标目录或所有目录
+        # 대상 디렉터리 또는 전체 디렉터리에서 검색
         search_dirs = [target_hash] if target_hash else [
             d for d in os.listdir(attach_dir)
             if os.path.isdir(os.path.join(attach_dir, d))
@@ -296,11 +296,11 @@ def _resolve_media_path(db_dir, content, local_type, create_time_ts, chat_userna
             if os.path.isdir(sub):
                 files = [f for f in os.listdir(sub) if not f.endswith("_h.dat")]
                 if files:
-                    # 返回目录路径（具体是哪个文件无法从 XML 精确匹配）
+                    # 디렉터리 경로 반환 (XML로 개별 파일을 식별할 수 없음)
                     sample = files[0]
                     return os.path.join(sub, sample), True
 
-        # 视频：也检查 msg/video/
+        # 동영상은 msg/video/도 확인
         if base_type == 43:
             video_dir = os.path.join(msg_dir, "video", date_prefix)
             if os.path.isdir(video_dir):
@@ -327,21 +327,21 @@ def _format_message_text(local_id, local_type, content, is_group, chat_username,
 
     if base_type == 3:
         if media_path:
-            tag = f"[图片] {media_path}"
+            tag = f"[이미지] {media_path}"
             if not media_exists:
-                tag += " (文件不存在)"
+                tag += " (파일이 없습니다)"
         else:
-            tag = f"[图片] (local_id={local_id})"
+            tag = f"[이미지] (local_id={local_id})"
         text = tag
     elif base_type == 47:
-        text = "[表情]"
+        text = "[스티커]"
     elif base_type == 50:
-        text = _format_voip_message_text(text) or "[通话]"
+        text = _format_voip_message_text(text) or "[통화]"
     elif base_type == 49:
         text = _format_app_message_text(
             text, local_type, is_group, chat_username, chat_display_name, names, display_name_fn,
             resolve_media=resolve_media, db_dir=db_dir, create_time_ts=create_time_ts
-        ) or "[链接/文件]"
+        ) or "[링크/파일]"
     elif base_type != 1:
         type_label = format_msg_type(local_type)
         text = f"[{type_label}] {text}" if text else f"[{type_label}]"
@@ -363,7 +363,7 @@ def _load_name2id_maps(conn):
     return id_to_username
 
 
-# ---- 发送者解析 ----
+# ---- 보낸 사람 식별 ----
 
 def _resolve_sender_label(real_sender_id, sender_from_content, is_group, chat_username, chat_display_name, names, id_to_username, display_name_fn):
     sender_username = id_to_username.get(real_sender_id, '')
@@ -380,7 +380,7 @@ def _resolve_sender_label(real_sender_id, sender_from_content, is_group, chat_us
     return ''
 
 
-# ---- SQL 查询 ----
+# ---- SQL 조회 ----
 
 def _build_message_filters(start_ts=None, end_ts=None, keyword='', msg_type_filter=None):
     clauses = []
@@ -406,7 +406,7 @@ def _build_message_filters(start_ts=None, end_ts=None, keyword='', msg_type_filt
 
 def _query_messages(conn, table_name, start_ts=None, end_ts=None, keyword='', limit=20, offset=0, msg_type_filter=None):
     if not _is_safe_msg_table_name(table_name):
-        raise ValueError(f'非法消息表名: {table_name}')
+        raise ValueError(f'잘못된 메시지 테이블 이름: {table_name}')
     clauses, params = _build_message_filters(start_ts, end_ts, keyword, msg_type_filter)
     where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ''
     sql = f"""
@@ -422,7 +422,7 @@ def _query_messages(conn, table_name, start_ts=None, end_ts=None, keyword='', li
     return conn.execute(sql, (*params, limit, offset)).fetchall()
 
 
-# ---- 时间解析 ----
+# ---- 시각 파싱 ----
 
 def parse_time_value(value, field_name, is_end=False):
     value = (value or '').strip()
@@ -441,27 +441,27 @@ def parse_time_value(value, field_name, is_end=False):
             return int(dt.timestamp())
         except ValueError:
             continue
-    raise ValueError(f"{field_name} 格式无效: {value}。支持 YYYY-MM-DD / YYYY-MM-DD HH:MM / YYYY-MM-DD HH:MM:SS")
+    raise ValueError(f"{field_name} 형식이 잘못되었습니다: {value}. 지원 형식은 YYYY-MM-DD / YYYY-MM-DD HH:MM / YYYY-MM-DD HH:MM:SS")
 
 
 def parse_time_range(start_time='', end_time=''):
     start_ts = parse_time_value(start_time, 'start_time', is_end=False)
     end_ts = parse_time_value(end_time, 'end_time', is_end=True)
     if start_ts is not None and end_ts is not None and start_ts > end_ts:
-        raise ValueError('start_time 不能晚于 end_time')
+        raise ValueError('start_time은 end_time보다 늦을 수 없습니다')
     return start_ts, end_ts
 
 
 def validate_pagination(limit, offset=0, limit_max=_QUERY_LIMIT_MAX):
     if limit <= 0:
-        raise ValueError("limit 必须大于 0")
+        raise ValueError("limit는 0보다 커야 합니다")
     if limit_max is not None and limit > limit_max:
-        raise ValueError(f"limit 不能大于 {limit_max}")
+        raise ValueError(f"limit는 {limit_max} 이하여야 합니다")
     if offset < 0:
-        raise ValueError("offset 不能小于 0")
+        raise ValueError("offset은 0 이상이어야 합니다")
 
 
-# ---- 聊天上下文 ----
+# ---- 채팅 컨텍스트 ----
 
 def resolve_chat_context(chat_name, msg_db_keys, cache, decrypted_dir):
     from .contacts import resolve_username, get_contact_names
@@ -508,14 +508,14 @@ def _page_ranked_entries(entries, limit, offset):
     return paged
 
 
-# ---- 构建行 ----
+# ---- 결과 행 구성 ----
 
 def _build_history_line(row, ctx, names, id_to_username, display_name_fn, resolve_media=False, db_dir=None):
     local_id, local_type, create_time, real_sender_id, content, ct = row
     time_str = datetime.fromtimestamp(create_time).strftime('%Y-%m-%d %H:%M')
     content = decompress_content(content, ct)
     if content is None:
-        content = '(无法解压)'
+        content = '(압축을 풀 수 없음)'
     sender, text = _format_message_text(
         local_id, local_type, content, ctx['is_group'], ctx['username'], ctx['display_name'], names, display_name_fn,
         db_dir=db_dir, create_time_ts=create_time, resolve_media=resolve_media,
@@ -550,7 +550,7 @@ def _build_search_entry(row, ctx, names, id_to_username, display_name_fn, resolv
     return create_time, entry
 
 
-# ---- 聊天记录查询 ----
+# ---- 채팅 기록 조회 ----
 
 def collect_chat_history(ctx, names, display_name_fn, start_ts=None, end_ts=None, limit=20, offset=0, msg_type_filter=None, resolve_media=False, db_dir=None):
     collected = []
@@ -585,7 +585,7 @@ def collect_chat_history(ctx, names, display_name_fn, start_ts=None, end_ts=None
     return [line for _, line in paged], failures
 
 
-# ---- 搜索查询 ----
+# ---- 검색 ----
 
 def _collect_search_entries(conn, contexts, names, keyword, display_name_fn, start_ts=None, end_ts=None, candidate_limit=20, msg_type_filter=None):
     collected = []
@@ -683,7 +683,7 @@ def _load_search_contexts_from_db(conn, db_path, names):
     return contexts
 
 
-# ---- 多聊天上下文解析 ----
+# ---- 여러 채팅의 컨텍스트 확인 ----
 
 def resolve_chat_contexts(chat_names, msg_db_keys, cache, decrypted_dir):
     resolved = []
@@ -693,7 +693,7 @@ def resolve_chat_contexts(chat_names, msg_db_keys, cache, decrypted_dir):
     for chat_name in chat_names:
         name = (chat_name or '').strip()
         if not name:
-            unresolved.append('(空)')
+            unresolved.append('(비어 있음)')
             continue
         ctx = resolve_chat_context(name, msg_db_keys, cache, decrypted_dir)
         if not ctx:
@@ -709,21 +709,21 @@ def resolve_chat_contexts(chat_names, msg_db_keys, cache, decrypted_dir):
     return resolved, unresolved, missing_tables
 
 
-# ---- 聊天统计 ----
+# ---- 채팅 통계 ----
 
 def collect_chat_stats(ctx, names, display_name_fn, start_ts=None, end_ts=None):
-    """聚合统计指定聊天的消息数据。
+    """지정한 채팅의 메시지 통계를 집계합니다.
 
-    返回: {
+    반환값: {
         total, type_breakdown: {type_name: count},
         top_senders: [{name, count}],
         hourly: {0:N, ..., 23:N}
     }
     """
     type_map = {
-        1: '文本', 3: '图片', 34: '语音', 42: '名片',
-        43: '视频', 47: '表情', 48: '位置', 49: '链接/文件',
-        50: '通话', 10000: '系统', 10002: '撤回',
+        1: '텍스트', 3: '이미지', 34: '음성', 42: '연락처 카드',
+        43: '동영상', 47: '스티커', 48: '위치', 49: '링크/파일',
+        50: '통화', 10000: '시스템', 10002: '보내기 취소',
     }
 
     total = 0
@@ -749,7 +749,7 @@ def collect_chat_stats(ctx, names, display_name_fn, start_ts=None, end_ts=None):
                     params.append(end_ts)
                 where_sql = f"WHERE {' AND '.join(where_parts)}" if where_parts else ''
 
-                # 总数 + 类型分布
+                # 전체 메시지 수와 유형별 분포
                 for bt, cnt in conn.execute(
                     f"SELECT (local_type & 0xFFFFFFFF), COUNT(*) FROM [{tbl}] {where_sql} GROUP BY (local_type & 0xFFFFFFFF)",
                     params
@@ -758,7 +758,7 @@ def collect_chat_stats(ctx, names, display_name_fn, start_ts=None, end_ts=None):
                     type_counts[label] = type_counts.get(label, 0) + cnt
                     total += cnt
 
-                # 发送者排名
+                # 보낸 사람 순위
                 for sid, cnt in conn.execute(
                     f"SELECT real_sender_id, COUNT(*) FROM [{tbl}] {where_sql} GROUP BY real_sender_id ORDER BY COUNT(*) DESC LIMIT 20",
                     params
@@ -767,7 +767,7 @@ def collect_chat_stats(ctx, names, display_name_fn, start_ts=None, end_ts=None):
                     if uname:
                         sender_counts[uname] = sender_counts.get(uname, 0) + cnt
 
-                # 24小时分布
+                # 24시간 기준 시간대별 분포
                 for h, cnt in conn.execute(
                     f"SELECT cast(strftime('%H', create_time, 'unixepoch', 'localtime') as integer), COUNT(*) FROM [{tbl}] {where_sql} GROUP BY cast(strftime('%H', create_time, 'unixepoch', 'localtime') as integer)",
                     params

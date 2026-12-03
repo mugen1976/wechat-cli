@@ -1,4 +1,4 @@
-"""配置加载 — 从 ~/.wechat-cli/ 读取自包含配置"""
+"""~/.wechat-cli/에서 설정 불러오기"""
 
 import glob as glob_mod
 import json
@@ -15,7 +15,7 @@ elif _SYSTEM == "darwin":
 else:
     _DEFAULT_PROCESS = "Weixin.exe"
 
-# CLI 状态目录
+# CLI 상태 디렉터리
 STATE_DIR = os.path.expanduser("~/.wechat-cli")
 CONFIG_FILE = os.path.join(STATE_DIR, "config.json")
 KEYS_FILE = os.path.join(STATE_DIR, "all_keys.json")
@@ -27,18 +27,18 @@ def _choose_candidate(candidates):
     if len(candidates) > 1:
         if not sys.stdin.isatty():
             return candidates[0]
-        print("[!] 检测到多个微信数据目录:")
+        print("[!] 위챗 데이터 디렉터리가 여러 개 있습니다:")
         for i, c in enumerate(candidates, 1):
             print(f"    {i}. {c}")
-        print("    0. 跳过")
+        print("    0. 건너뛰기")
         try:
             while True:
-                choice = input(f"请选择 [0-{len(candidates)}]: ").strip()
+                choice = input(f"선택하세요 [0-{len(candidates)}]: ").strip()
                 if choice == "0":
                     return None
                 if choice.isdigit() and 1 <= int(choice) <= len(candidates):
                     return candidates[int(choice) - 1]
-                print("    无效输入")
+                print("    잘못된 입력")
         except (EOFError, KeyboardInterrupt):
             print()
             return None
@@ -146,7 +146,7 @@ def auto_detect_db_dir():
 
 
 def load_config(config_path=None):
-    """加载配置。默认从 ~/.wechat-cli/config.json 读取。"""
+    """설정을 불러옵니다. 기본 경로는 ~/.wechat-cli/config.json입니다."""
     if config_path is None:
         config_path = CONFIG_FILE
 
@@ -158,7 +158,7 @@ def load_config(config_path=None):
         except json.JSONDecodeError:
             cfg = {}
 
-    # db_dir 缺失时，自动检测
+    # db_dir 설정이 없으면 자동으로 감지
     db_dir = cfg.get("db_dir", "")
     if not db_dir:
         detected = auto_detect_db_dir()
@@ -166,23 +166,23 @@ def load_config(config_path=None):
             cfg["db_dir"] = detected
         else:
             raise FileNotFoundError(
-                "未找到微信数据目录。\n"
-                "请运行: wechat-cli init"
+                "위챗 데이터 디렉터리를 찾을 수 없습니다.\n"
+                "wechat-cli init을 실행하세요"
             )
 
-    # 设置默认值
+    # 기본값 설정
     state_dir = os.path.dirname(os.path.abspath(config_path))
     cfg.setdefault("keys_file", os.path.join(state_dir, "all_keys.json"))
     cfg.setdefault("decrypted_dir", os.path.join(state_dir, "decrypted"))
     cfg.setdefault("decoded_image_dir", os.path.join(state_dir, "decoded_images"))
     cfg.setdefault("wechat_process", _DEFAULT_PROCESS)
 
-    # 所有路径确保为绝对路径
+    # 모든 경로를 절대 경로로 변환
     for key in ("db_dir", "keys_file", "decrypted_dir", "decoded_image_dir"):
         if key in cfg and not os.path.isabs(cfg[key]):
             cfg[key] = os.path.join(state_dir, cfg[key])
 
-    # 推导微信数据根目录
+    # 위챗 데이터의 최상위 디렉터리 확인
     db_dir = cfg.get("db_dir", "")
     if db_dir and os.path.basename(db_dir) == "db_storage":
         cfg["wechat_base_dir"] = os.path.dirname(db_dir)

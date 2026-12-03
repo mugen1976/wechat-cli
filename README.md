@@ -10,7 +10,7 @@
 
 Chat history · Contacts · Sessions · Favorites · Statistics · Export
 
-[中文文档](README_CN.md)
+[한국어](README_KO.md)
 
 </div>
 
@@ -67,13 +67,11 @@ pip install -e .
 
 Simply paste the following prompt into Claude Code, OpenClaw, or any AI coding agent:
 
-```bash
-帮我配置并安装：npm install -g @canghe_ai/wechat-cli
+```text
+npm install -g @canghe_ai/wechat-cli 명령으로 WeChat CLI를 설치하고 설정해 줘.
 ```
 
-For example, in Claude Code:
-
-![install-claude-code-1](image/install-claude-code-1.png)
+After installation, run `wechat-cli --help` to see the available commands.
 
 Note: Make sure you have Node.js installed first. You can ask your agent to set it up if needed.
 
@@ -95,19 +93,11 @@ wechat-cli init
 
 This auto-detects your WeChat data directory, extracts encryption keys, and saves config to `~/.wechat-cli/`.
 
-![init-claude-code-1](image/init-claude-code-1.png)
+On macOS, `sudo` may prompt you for your password.
 
-On macOS, you'll need to run the `sudo` command and enter your password:
+If the CLI finds multiple account directories, enter the number for the account you're using. In a non-interactive shell, the CLI uses the first directory.
 
-![init-claude-code-2](image/init-claude-code-2.png)
-
-If you have multiple WeChat accounts logged in locally, you'll be prompted to choose one. Select the account you're currently using (the default is the first one):
-
-![init-claude-code-3](image/init-claude-code-3.png)
-
-If you're unsure which WeChat account is currently active, navigate to the data folder and sort by modification date to find out:
-
-![init-claude-code-4](image/init-claude-code-4.png)
+To identify the active account directory, open `xwechat_files` in Finder and sort by **Date Modified**.
 
 #### macOS: Grant Full Disk Access to Terminal
 

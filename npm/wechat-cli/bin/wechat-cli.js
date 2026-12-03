@@ -16,12 +16,12 @@ const platformKey = `${process.platform}-${process.arch}`;
 const ext = process.platform === 'win32' ? '.exe' : '';
 
 function getBinaryPath() {
-  // 1. 环境变量覆盖
+  // 1. 환경 변수로 경로 재정의
   if (process.env.WECHAT_CLI_BINARY) {
     return process.env.WECHAT_CLI_BINARY;
   }
 
-  // 2. 从平台包解析
+  // 2. 플랫폼 패키지에서 경로 확인
   const pkg = PLATFORM_PACKAGES[platformKey];
   if (!pkg) {
     console.error(`wechat-cli: unsupported platform ${platformKey}`);
@@ -31,7 +31,7 @@ function getBinaryPath() {
   try {
     return require.resolve(`${pkg}/bin/wechat-cli${ext}`);
   } catch {
-    // 3. fallback: 直接找 node_modules 下的路径
+    // 3. fallback: node_modules 아래에서 직접 경로 검색
     const modPath = path.join(
       path.dirname(require.resolve(`${pkg}/package.json`)),
       `bin/wechat-cli${ext}`

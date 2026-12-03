@@ -1,4 +1,4 @@
-"""export 命令 — 导出聊天记录为 markdown 或 txt"""
+"""export 명령 — 채팅 기록을 Markdown 또는 TXT로 내보내기"""
 
 import click
 from datetime import datetime
@@ -15,20 +15,20 @@ from ..output.formatter import output
 
 @click.command("export")
 @click.argument("chat_name")
-@click.option("--format", "fmt", default="markdown", type=click.Choice(["markdown", "txt"]), help="导出格式")
-@click.option("--output", "output_path", default=None, help="输出文件路径（默认输出到 stdout）")
-@click.option("--start-time", default="", help="起始时间 YYYY-MM-DD [HH:MM[:SS]]")
-@click.option("--end-time", default="", help="结束时间 YYYY-MM-DD [HH:MM[:SS]]")
-@click.option("--limit", default=500, help="导出消息数量")
+@click.option("--format", "fmt", default="markdown", type=click.Choice(["markdown", "txt"]), help="내보내기 형식")
+@click.option("--output", "output_path", default=None, help="출력 파일 경로 (기본값은 표준 출력)")
+@click.option("--start-time", default="", help="시작 시각 YYYY-MM-DD [HH:MM[:SS]]")
+@click.option("--end-time", default="", help="종료 시각 YYYY-MM-DD [HH:MM[:SS]]")
+@click.option("--limit", default=500, help="내보낼 메시지 수")
 @click.pass_context
 def export(ctx, chat_name, fmt, output_path, start_time, end_time, limit):
-    """导出聊天记录为 markdown 或纯文本
+    """채팅 기록을 Markdown 또는 일반 텍스트로 내보내기
 
     \b
-    示例:
-      wechat-cli export "张三" --format markdown
-      wechat-cli export "AI交流群" --format txt --output chat.txt
-      wechat-cli export "张三" --start-time "2026-04-01" --limit 1000
+    예시
+      wechat-cli export "김민수" --format markdown
+      wechat-cli export "AI 모임" --format txt --output chat.txt
+      wechat-cli export "김민수" --start-time "2026-04-01" --limit 1000
     """
     app = ctx.obj
 
@@ -36,15 +36,15 @@ def export(ctx, chat_name, fmt, output_path, start_time, end_time, limit):
         validate_pagination(limit, 0, limit_max=None)
         start_ts, end_ts = parse_time_range(start_time, end_time)
     except ValueError as e:
-        click.echo(f"错误: {e}", err=True)
+        click.echo(f"오류: {e}", err=True)
         ctx.exit(2)
 
     chat_ctx = resolve_chat_context(chat_name, app.msg_db_keys, app.cache, app.decrypted_dir)
     if not chat_ctx:
-        click.echo(f"找不到聊天对象: {chat_name}", err=True)
+        click.echo(f"채팅을 찾을 수 없습니다: {chat_name}", err=True)
         ctx.exit(1)
     if not chat_ctx['db_path']:
-        click.echo(f"找不到 {chat_ctx['display_name']} 的消息记录", err=True)
+        click.echo(f"{chat_ctx['display_name']} 채팅의 메시지 기록을 찾을 수 없습니다", err=True)
         ctx.exit(1)
 
     names = get_contact_names(app.cache, app.decrypted_dir)
@@ -54,12 +54,12 @@ def export(ctx, chat_name, fmt, output_path, start_time, end_time, limit):
     )
 
     if not lines:
-        click.echo(f"{chat_ctx['display_name']} 无消息记录", err=True)
+        click.echo(f"{chat_ctx['display_name']} 채팅에 메시지 기록이 없습니다", err=True)
         ctx.exit(0)
 
     now = datetime.now().strftime('%Y-%m-%d %H:%M')
-    chat_type = "群聊" if chat_ctx['is_group'] else "私聊"
-    time_range = f"{start_time or '最早'} ~ {end_time or '最新'}"
+    chat_type = "그룹 채팅" if chat_ctx['is_group'] else "개인 채팅"
+    time_range = f"{start_time or '가장 이른 시각'} ~ {end_time or '가장 최근 시각'}"
 
     if fmt == 'markdown':
         content = _format_markdown(chat_ctx['display_name'], chat_type, time_range, now, lines)
@@ -71,18 +71,18 @@ def export(ctx, chat_name, fmt, output_path, start_time, end_time, limit):
             f.write(content)
             if not content.endswith('\n'):
                 f.write('\n')
-        click.echo(f"已导出到: {output_path}（{len(lines)} 条消息）", err=True)
+        click.echo(f"메시지 {len(lines)}개를 내보냈습니다: {output_path}", err=True)
     else:
         output(content, 'text')
 
 
 def _format_markdown(display_name, chat_type, time_range, export_time, lines):
     header = (
-        f"# 聊天记录: {display_name}\n\n"
-        f"**时间范围:** {time_range}\n\n"
-        f"**导出时间:** {export_time}\n\n"
-        f"**消息数量:** {len(lines)}\n\n"
-        f"**类型:** {chat_type}\n\n---\n"
+        f"# 채팅 기록: {display_name}\n\n"
+        f"**시간 범위:** {time_range}\n\n"
+        f"**내보낸 시각:** {export_time}\n\n"
+        f"**메시지 수:** {len(lines)}\n\n"
+        f"**유형:** {chat_type}\n\n---\n"
     )
     body = "\n".join(f"- {line}" for line in lines)
     return header + body
@@ -90,11 +90,11 @@ def _format_markdown(display_name, chat_type, time_range, export_time, lines):
 
 def _format_txt(display_name, chat_type, time_range, export_time, lines):
     header = (
-        f"聊天记录: {display_name}\n"
-        f"类型: {chat_type}\n"
-        f"时间范围: {time_range}\n"
-        f"导出时间: {export_time}\n"
-        f"消息数量: {len(lines)}\n"
+        f"채팅 기록: {display_name}\n"
+        f"유형: {chat_type}\n"
+        f"시간 범위: {time_range}\n"
+        f"내보낸 시각: {export_time}\n"
+        f"메시지 수: {len(lines)}\n"
         f"{'=' * 60}"
     )
     body = "\n".join(lines)

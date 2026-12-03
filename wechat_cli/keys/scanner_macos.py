@@ -1,4 +1,4 @@
-"""macOS 密钥提取 — 通过 C 二进制扫描微信进程内存"""
+"""macOS 키 추출 — C 실행 파일로 위챗 프로세스 메모리 스캔"""
 
 import os
 import platform
@@ -11,16 +11,16 @@ from .common import collect_db_files, cross_verify_keys, save_results, scan_memo
 
 
 def _find_binary():
-    """查找对应架构的 C 二进制。"""
+    """아키텍처에 맞는 C 실행 파일을 찾습니다."""
     machine = platform.machine()
     if machine == "arm64":
         name = "find_all_keys_macos.arm64"
     elif machine == "x86_64":
         name = "find_all_keys_macos.x86_64"
     else:
-        raise RuntimeError(f"不支持的 macOS 架构: {machine}")
+        raise RuntimeError(f"지원하지 않는 macOS 아키텍처: {machine}")
 
-    # PyInstaller 运行时：从临时解压目录查找
+    # PyInstaller 실행 시 압축이 풀린 임시 디렉터리에서 검색
     if getattr(sys, 'frozen', False):
         base = sys._MEIPASS
     else:
@@ -30,19 +30,19 @@ def _find_binary():
     if os.path.isfile(bin_path):
         return bin_path
 
-    # fallback: 直接在 bin/ 下
+    # fallback: bin/ 아래에서 직접 검색
     bin_path = os.path.join(base, "bin", name)
     if os.path.isfile(bin_path):
         return bin_path
 
     raise RuntimeError(
-        f"找不到密钥提取二进制: {bin_path}\n"
-        "请确认安装包完整"
+        f"키 추출용 실행 파일을 찾을 수 없습니다: {bin_path}\n"
+        "설치 패키지에 누락된 파일이 있는지 확인하세요"
     )
 
 
 def _get_original_entitlements(app_path):
-    """提取 app 当前的签名 entitlements，返回 dict 或 None。"""
+    """앱의 현재 코드 서명 권한을 읽어 dict 또는 None을 반환합니다."""
     try:
         result = subprocess.run(
             ["codesign", "-d", "--entitlements", ":-", app_path],
@@ -57,7 +57,7 @@ def _get_original_entitlements(app_path):
 
 
 def _build_entitlements_xml(app_path):
-    """构建 entitlements：保留原有权限 + 添加 get-task-allow。"""
+    """기존 권한에 get-task-allow를 추가하여 코드 서명 권한을 구성합니다."""
     entitlements = _get_original_entitlements(app_path)
     if entitlements is None:
         entitlements = {}
@@ -68,7 +68,7 @@ def _build_entitlements_xml(app_path):
 
 
 def _resign_wechat():
-    """Re-sign WeChat: 保留原有 entitlements，仅添加 get-task-allow。"""
+    """기존 코드 서명 권한에 get-task-allow를 추가해 위챗에 다시 서명합니다."""
     wechat_paths = [
         "/Applications/WeChat.app",
         os.path.expanduser("~/Applications/WeChat.app"),
@@ -80,16 +80,16 @@ def _resign_wechat():
             break
 
     if wechat_app is None:
-        return False, "未找到 WeChat.app（已搜索 /Applications 和 ~/Applications）"
+        return False, "WeChat.app을 찾을 수 없습니다 (/Applications와 ~/Applications에서 검색함)"
 
-    print(f"\n[*] 检测到 task_for_pid 权限不足，正在对微信重新签名...")
-    print(f"    目标: {wechat_app}")
+    print(f"\n[*] task_for_pid 권한이 부족하여 위챗에 다시 서명하는 중...")
+    print(f"    대상: {wechat_app}")
 
-    # 提取并合并 entitlements
+    # 코드 서명 권한을 읽고 병합
     try:
         ent_data = _build_entitlements_xml(wechat_app)
     except Exception as e:
-        return False, f"提取微信原始权限失败: {e}"
+        return False, f"위챗의 기존 권한을 읽지 못했습니다: {e}"
 
     ent_fd, ent_path = tempfile.mkstemp(suffix=".plist")
     try:
@@ -106,40 +106,40 @@ def _resign_wechat():
         os.unlink(ent_path)
 
     if result.returncode != 0:
-        return False, f"codesign 失败: {result.stderr.strip()}"
+        return False, f"codesign 실패: {result.stderr.strip()}"
 
-    print("[+] 签名完成（已保留微信原有权限，仅添加调试访问权限）。")
-    print("[+] 请重新启动微信后再执行 init。")
-    print("[!] 注意：如果微信自动更新，可能需要重新签名。")
+    print("[+] 서명을 완료했습니다. 위챗의 기존 권한을 유지하고 디버그 접근 권한을 추가했습니다.")
+    print("[+] 위챗을 다시 시작한 뒤 init을 실행하세요.")
+    print("[!] 위챗이 자동으로 업데이트되면 다시 서명해야 할 수 있습니다.")
     return True, None
 
 
 def extract_keys(db_dir, output_path, pid=None):
-    """通过 C 二进制提取 macOS 微信数据库密钥。
+    """C 실행 파일로 macOS 위챗 데이터베이스 키를 추출합니다.
 
-    C 二进制需要在微信数据目录的父目录下运行，
-    因为它会自动检测 db_storage 子目录。
-    输出 all_keys.json 到当前工作目录。
+    C 실행 파일을 위챗 데이터 디렉터리의 상위 디렉터리에서 실행해야 합니다.
+    실행 파일은 db_storage 하위 디렉터리를 자동으로 감지합니다.
+    all_keys.json을 현재 작업 디렉터리에 저장합니다.
 
     Args:
-        db_dir: 微信 db_storage 目录
-        output_path: all_keys.json 输出路径
-        pid: 未使用（C 二进制自动检测进程）
+        db_dir: 위챗 db_storage 디렉터리
+        output_path: all_keys.json 출력 경로
+        pid: 사용하지 않음 (C 실행 파일에서 프로세스 자동 감지)
 
     Returns:
-        dict: salt_hex -> enc_key_hex 映射
+        dict: salt_hex -> enc_key_hex 매핑
     """
     import json
 
     binary = _find_binary()
 
-    # C 二进制的工作目录需要是 db_storage 的父目录
+    # C 실행 파일의 작업 디렉터리는 db_storage의 상위 디렉터리여야 함
     work_dir = os.path.dirname(db_dir)
     if not os.path.isdir(work_dir):
-        raise RuntimeError(f"微信数据目录不存在: {work_dir}")
+        raise RuntimeError(f"위챗 데이터 디렉터리가 없습니다: {work_dir}")
 
-    print(f"[+] 使用 C 二进制提取密钥: {binary}")
-    print(f"[+] 工作目录: {work_dir}")
+    print(f"[+] C 실행 파일로 키 추출: {binary}")
+    print(f"[+] 작업 디렉터리: {work_dir}")
 
     try:
         result = subprocess.run(
@@ -150,73 +150,73 @@ def extract_keys(db_dir, output_path, pid=None):
             timeout=120,
         )
     except subprocess.TimeoutExpired:
-        raise RuntimeError("密钥提取超时（120s）")
+        raise RuntimeError("키 추출 제한 시간 초과 (120초)")
     except PermissionError:
         raise RuntimeError(
-            f"无法执行 {binary}\n"
-            "请确保文件有执行权限: chmod +x " + binary
+            f"실행할 수 없습니다: {binary}\n"
+            "파일에 실행 권한을 부여하세요: chmod +x " + binary
         )
 
-    # 打印 C 二进制的输出
+    # C 실행 파일의 결과 표시
     if result.stdout:
         print(result.stdout)
     if result.stderr:
         print(result.stderr, file=sys.stderr)
 
-    # 检测 task_for_pid 失败 → 尝试 re-sign
+    # task_for_pid 실패 시 코드 재서명 시도
     combined_output = (result.stdout or "") + (result.stderr or "")
     if "task_for_pid" in combined_output:
-        print("\n[!] task_for_pid 失败：macOS 安全策略阻止了进程内存访问。")
-        print("[!] 需要对微信重新签名以允许调试访问（不影响微信正常功能）。")
+        print("\n[!] macOS 보안 정책이 프로세스 메모리 접근을 차단해 task_for_pid에 실패했습니다.")
+        print("[!] 디버그 접근을 허용하려면 위챗에 다시 서명해야 합니다.")
 
         ok, err = _resign_wechat()
         if ok:
             raise RuntimeError(
-                "已对微信重新签名（保留原有权限）。请执行以下步骤后重试：\n"
-                "  1. 退出微信（完全退出，不是最小化）\n"
-                "  2. 重新打开微信并登录\n"
-                "  3. 再次执行: sudo wechat-cli init"
+                "위챗의 기존 권한을 유지한 채 다시 서명했습니다. 다음 단계에 따라 다시 시도하세요.\n"
+                "  1. 위챗 완전히 종료\n"
+                "  2. 위챗을 다시 열고 로그인\n"
+                "  3. 다시 실행: sudo wechat-cli init"
             )
         else:
-            # 手动命令也需要保留原有权限
+            # 수동으로 서명할 때도 기존 권한 유지
             raise RuntimeError(
-                f"自动签名失败: {err}\n"
-                "请手动执行以下命令后重试：\n"
-                "  # 1. 提取微信原有权限\n"
+                f"자동 서명 실패: {err}\n"
+                "다음 명령을 직접 실행한 뒤 다시 시도하세요.\n"
+                "  # 1. 위챗의 기존 권한 추출\n"
                 "  codesign -d --entitlements wechat_ent.plist /Applications/WeChat.app\n"
-                "  # 2. 用 PlistBuddy 添加 get-task-allow\n"
+                "  # 2. PlistBuddy로 get-task-allow 추가\n"
                 '  /usr/libexec/PlistBuddy -c "Add :com.apple.security.get-task-allow bool true" wechat_ent.plist\n'
-                "  # 3. 重新签名\n"
+                "  # 3. 다시 서명\n"
                 "  codesign --force --sign - --entitlements wechat_ent.plist /Applications/WeChat.app\n"
-                "  # 4. 清理\n"
+                "  # 4. 정리\n"
                 "  rm wechat_ent.plist\n"
-                "然后重启微信，再执行: sudo wechat-cli init"
+                "위챗을 다시 시작한 뒤 실행: sudo wechat-cli init"
             )
 
-    # C 二进制输出 all_keys.json 到 work_dir
+    # C 실행 파일은 all_keys.json을 work_dir에 저장
     c_output = os.path.join(work_dir, "all_keys.json")
     if not os.path.exists(c_output):
         raise RuntimeError(
-            "C 二进制未能生成密钥文件。\n"
+            "C 실행 파일에서 키 파일을 생성하지 못했습니다.\n"
             f"stdout: {result.stdout}\nstderr: {result.stderr}"
         )
 
-    # 读取并转存到 output_path
+    # 결과를 읽어 output_path에 저장
     with open(c_output, encoding="utf-8") as f:
         keys_data = json.load(f)
 
     with open(output_path, 'w', encoding='utf-8') as f:
         json.dump(keys_data, f, indent=2, ensure_ascii=False)
 
-    # 清理 C 二进制的临时输出
+    # C 실행 파일의 임시 출력 정리
     if os.path.abspath(c_output) != os.path.abspath(output_path):
         os.remove(c_output)
 
-    # 构建 salt -> key 映射
+    # 솔트에서 키로의 매핑 구성
     key_map = {}
     for rel, info in keys_data.items():
         if isinstance(info, dict) and "enc_key" in info and "salt" in info:
             key_map[info["salt"]] = info["enc_key"]
 
-    print(f"\n[+] 提取到 {len(key_map)} 个密钥，保存到: {output_path}")
+    print(f"\n[+] 키 {len(key_map)}개를 저장했습니다: {output_path}")
     return key_map

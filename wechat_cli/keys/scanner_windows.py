@@ -1,4 +1,4 @@
-"""Windows 密钥提取 — 扫描 Weixin.exe 进程内存"""
+"""Windows 키 추출 — Weixin.exe 프로세스 메모리 스캔"""
 
 import ctypes
 import ctypes.wintypes as wt
@@ -27,7 +27,7 @@ class MBI(ctypes.Structure):
 
 
 def _get_pids():
-    """返回所有 Weixin.exe 进程的 (pid, mem_kb) 列表，按内存降序"""
+    """모든 Weixin.exe 프로세스의 (pid, mem_kb) 목록을 메모리 사용량 내림차순으로 반환합니다."""
     r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Weixin.exe", "/FO", "CSV", "/NH"],
                        capture_output=True, text=True)
     pids = []
@@ -40,7 +40,7 @@ def _get_pids():
             mem = int(p[4].replace(',', '').replace(' K', '').strip() or '0')
             pids.append((pid, mem))
     if not pids:
-        raise RuntimeError("Weixin.exe 未运行")
+        raise RuntimeError("Weixin.exe가 실행 중이 아닙니다")
     pids.sort(key=lambda x: x[1], reverse=True)
     for pid, mem in pids:
         print(f"[+] Weixin.exe PID={pid} ({mem // 1024}MB)")
@@ -72,23 +72,23 @@ def _enum_regions(h):
 
 
 def extract_keys(db_dir, output_path, pid=None):
-    """提取 Windows 微信数据库密钥。
+    """Windows 위챗 데이터베이스 키를 추출합니다.
 
     Args:
-        db_dir: 微信数据库目录
-        output_path: all_keys.json 输出路径
-        pid: 可选，指定 PID（默认自动检测所有 Weixin.exe）
+        db_dir: 위챗 데이터베이스 디렉터리
+        output_path: all_keys.json 출력 경로
+        pid: 선택 사항. 지정할 PID (기본값은 모든 Weixin.exe 프로세스 자동 감지)
 
     Returns:
-        dict: salt_hex -> enc_key_hex 映射
+        dict: salt_hex -> enc_key_hex 매핑
     """
     print("=" * 60)
-    print("  提取所有微信数据库密钥")
+    print("  모든 위챗 데이터베이스의 키 추출")
     print("=" * 60)
 
     db_files, salt_to_dbs = collect_db_files(db_dir)
 
-    print(f"\n找到 {len(db_files)} 个数据库, {len(salt_to_dbs)} 个不同的salt")
+    print(f"\n데이터베이스 {len(db_files)}개와 서로 다른 솔트 {len(salt_to_dbs)}개를 찾았습니다")
     for salt_hex, dbs in sorted(salt_to_dbs.items(), key=lambda x: len(x[1]), reverse=True):
         print(f"  salt {salt_hex}: {', '.join(dbs)}")
 
@@ -103,14 +103,14 @@ def extract_keys(db_dir, output_path, pid=None):
     for pid_val, mem_kb in pids:
         h = kernel32.OpenProcess(0x0010 | 0x0400, False, pid_val)
         if not h:
-            print(f"[WARN] 无法打开进程 PID={pid_val}，跳过")
+            print(f"[WARN] 열 수 없는 프로세스 PID={pid_val} (건너뜀)")
             continue
 
         try:
             regions = _enum_regions(h)
             total_bytes = sum(s for _, s in regions)
             total_mb = total_bytes / 1024 / 1024
-            print(f"\n[*] 扫描 PID={pid_val} ({total_mb:.0f}MB, {len(regions)} 区域)")
+            print(f"\n[*] 스캔 중 PID={pid_val} ({total_mb:.0f}MB, {len(regions)}개 영역)")
 
             scanned_bytes = 0
             for reg_idx, (base, size) in enumerate(regions):
@@ -135,11 +135,11 @@ def extract_keys(db_dir, output_path, pid=None):
             kernel32.CloseHandle(h)
 
         if not remaining_salts:
-            print(f"\n[+] 所有密钥已找到，跳过剩余进程")
+            print(f"\n[+] 모든 키를 찾았습니다. 나머지 프로세스를 건너뜁니다")
             break
 
     elapsed = time.time() - t0
-    print(f"\n扫描完成: {elapsed:.1f}s, {len(pids)} 个进程, {all_hex_matches} hex模式")
+    print(f"\n스캔 완료: {elapsed:.1f}s, {len(pids)}개 프로세스, {all_hex_matches}개 16진수 패턴")
 
     cross_verify_keys(db_files, salt_to_dbs, key_map, print)
     return save_results(db_files, salt_to_dbs, key_map, output_path, print)

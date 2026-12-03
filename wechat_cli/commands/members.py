@@ -1,4 +1,4 @@
-"""members 命令 — 查询群聊成员列表"""
+"""members 명령 — 그룹 채팅 참여자 목록 조회"""
 
 import click
 
@@ -8,25 +8,25 @@ from ..output.formatter import output
 
 @click.command("members")
 @click.argument("group_name")
-@click.option("--format", "fmt", default="json", type=click.Choice(["json", "text"]), help="输出格式")
+@click.option("--format", "fmt", default="json", type=click.Choice(["json", "text"]), help="출력 형식")
 @click.pass_context
 def members(ctx, group_name, fmt):
-    """查询群聊成员列表
+    """그룹 채팅 참여자 목록 조회
 
     \b
-    示例:
-      wechat-cli members "AI交流群"
-      wechat-cli members "群名" --format text
+    예시
+      wechat-cli members "AI 모임"
+      wechat-cli members "그룹 이름" --format text
     """
     app = ctx.obj
 
     username = resolve_username(group_name, app.cache, app.decrypted_dir)
     if not username:
-        click.echo(f"找不到: {group_name}", err=True)
+        click.echo(f"찾을 수 없습니다: {group_name}", err=True)
         ctx.exit(1)
 
     if '@chatroom' not in username:
-        click.echo(f"{group_name} 不是一个群聊", err=True)
+        click.echo(f"{group_name} 그룹 채팅이 아닙니다", err=True)
         ctx.exit(1)
 
     names = get_contact_names(app.cache, app.decrypted_dir)
@@ -45,8 +45,8 @@ def members(ctx, group_name, fmt):
     else:
         lines = [f"{m['display_name']}  ({m['username']})"]
         if m['remark']:
-            lines[-1] += f"  备注: {m['remark']}"
-        header = f"{display_name} 的群成员（共 {len(result['members'])} 人）"
+            lines[-1] += f"  메모: {m['remark']}"
+        header = f"{display_name} 그룹 참여자 (총 {len(result['members'])}명)"
         if result['owner']:
-            header += f"，群主: {result['owner']}"
+            header += f", 그룹 관리자: {result['owner']}"
         output(header + ":\n\n" + "\n".join(lines), 'text')

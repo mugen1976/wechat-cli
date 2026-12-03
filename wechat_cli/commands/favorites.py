@@ -1,4 +1,4 @@
-"""favorites 命令 — 查看微信收藏"""
+"""favorites 명령 — 위챗 즐겨찾기 보기"""
 
 import os
 import sqlite3
@@ -12,7 +12,7 @@ from ..core.contacts import get_contact_names
 from ..output.formatter import output
 
 _FAV_TYPE_MAP = {
-    1: '文本', 2: '图片', 5: '文章', 19: '名片', 20: '视频号',
+    1: '텍스트', 2: '이미지', 5: '글', 19: '연락처 카드', 20: '위챗 채널',
 }
 
 _FAV_TYPE_FILTERS = {
@@ -21,7 +21,7 @@ _FAV_TYPE_FILTERS = {
 
 
 def _parse_fav_content(content, fav_type):
-    """从 XML content 提取摘要信息。"""
+    """XML content에서 요약 정보를 추출합니다."""
     if not content:
         return ''
     try:
@@ -35,7 +35,7 @@ def _parse_fav_content(content, fav_type):
     if fav_type == 1:
         return (item.findtext('desc') or '').strip()
     if fav_type == 2:
-        return '[图片收藏]'
+        return '[즐겨찾기에 저장한 이미지]'
     if fav_type == 5:
         title = (item.findtext('.//pagetitle') or '').strip()
         desc = (item.findtext('.//pagedesc') or '').strip()
@@ -46,32 +46,32 @@ def _parse_fav_content(content, fav_type):
         nickname = (item.findtext('.//nickname') or '').strip()
         desc = (item.findtext('.//desc') or '').strip()
         parts = [p for p in [nickname, desc] if p]
-        return ' '.join(parts) if parts else '[视频号]'
+        return ' '.join(parts) if parts else '[위챗 채널]'
     desc = (item.findtext('desc') or '').strip()
-    return desc if desc else '[收藏]'
+    return desc if desc else '[즐겨찾기]'
 
 
 @click.command("favorites")
-@click.option("--limit", default=20, help="返回数量")
+@click.option("--limit", default=20, help="반환할 결과 수")
 @click.option("--type", "fav_type", default=None,
               type=click.Choice(list(_FAV_TYPE_FILTERS.keys())),
-              help="按类型过滤: text/image/article/card/video")
-@click.option("--query", default=None, help="关键词搜索")
-@click.option("--format", "fmt", default="json", type=click.Choice(["json", "text"]), help="输出格式")
+              help="유형으로 필터링: text/image/article/card/video")
+@click.option("--query", default=None, help="검색어로 찾기")
+@click.option("--format", "fmt", default="json", type=click.Choice(["json", "text"]), help="출력 형식")
 @click.pass_context
 def favorites(ctx, limit, fav_type, query, fmt):
-    """查看微信收藏
+    """위챗 즐겨찾기 보기
 
     \b
-    示例:
-      wechat-cli favorites                        # 最近收藏
-      wechat-cli favorites --type article         # 只看文章
-      wechat-cli favorites --query "计算机网络"    # 搜索收藏
+    예시
+      wechat-cli favorites                        # 최근 즐겨찾기
+      wechat-cli favorites --type article         # 글만 보기
+      wechat-cli favorites --query "컴퓨터 네트워크"    # 즐겨찾기 검색
       wechat-cli favorites --limit 5 --format text
     """
     app = ctx.obj
 
-    # 查找 favorite.db
+    # favorite.db 찾기
     fav_path = None
     pre_decrypted = os.path.join(app.decrypted_dir, "favorite", "favorite.db")
     if os.path.exists(pre_decrypted):
@@ -79,7 +79,7 @@ def favorites(ctx, limit, fav_type, query, fmt):
     else:
         fav_path = app.cache.get(os.path.join("favorite", "favorite.db"))
     if not fav_path:
-        click.echo("错误: 无法访问 favorite.db", err=True)
+        click.echo("오류: favorite.db에 접근할 수 없습니다", err=True)
         ctx.exit(3)
 
     names = get_contact_names(app.cache, app.decrypted_dir)
@@ -129,14 +129,14 @@ def favorites(ctx, limit, fav_type, query, fmt):
         }, 'json')
     else:
         if not results:
-            output("没有找到收藏", 'text')
+            output("즐겨찾기 항목이 없습니다", 'text')
             return
         lines = []
         for r in results:
             entry = f"[{r['time']}] [{r['type']}] {r['summary']}"
             if r['from']:
-                entry += f"\n  来自: {r['from']}"
+                entry += f"\n  보낸 사람: {r['from']}"
             if r['source_chat']:
-                entry += f"  聊天: {r['source_chat']}"
+                entry += f"  채팅: {r['source_chat']}"
             lines.append(entry)
-        output(f"收藏列表（{len(results)} 条）:\n\n" + "\n\n".join(lines), 'text')
+        output(f"즐겨찾기 {len(results)}개\n\n" + "\n\n".join(lines), 'text')

@@ -1,4 +1,4 @@
-"""数据库解密 — SQLCipher 4, AES-256-CBC"""
+"""데이터베이스 복호화 — SQLCipher 4, AES-256-CBC"""
 
 import os
 import struct

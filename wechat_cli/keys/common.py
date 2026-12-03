@@ -1,7 +1,7 @@
 """
-跨平台共享的内存扫描逻辑：HMAC 验证、DB 收集、hex 模式匹配与结果输出。
+플랫폼 공통 메모리 스캔 로직. HMAC 검증, DB 수집, 16진수 패턴 매칭 및 결과 출력.
 
-从 wechat-decrypt/key_scan_common.py 适配，save_results 改为返回 dict。
+wechat-decrypt/key_scan_common.py를 바탕으로 작성했으며 save_results는 dict를 반환합니다.
 """
 
 import hashlib
@@ -17,7 +17,7 @@ SALT_SZ = 16
 
 
 def verify_enc_key(enc_key, db_page1):
-    """通过 HMAC-SHA512 校验 page 1 验证 enc_key 是否正确。"""
+    """첫 페이지의 HMAC-SHA512를 검증해 enc_key가 올바른지 확인합니다."""
     salt = db_page1[:SALT_SZ]
     mac_salt = bytes(b ^ 0x3A for b in salt)
     mac_key = hashlib.pbkdf2_hmac("sha512", enc_key, mac_salt, 2, dklen=KEY_SZ)
@@ -29,9 +29,9 @@ def verify_enc_key(enc_key, db_page1):
 
 
 def collect_db_files(db_dir):
-    """遍历 db_dir 收集所有 .db 文件及其 salt。
+    """db_dir 아래의 모든 .db 파일과 각 솔트를 수집합니다.
 
-    返回 (db_files, salt_to_dbs):
+    (db_files, salt_to_dbs) 반환:
       db_files: [(rel_path, abs_path, size, salt_hex, page1_bytes), ...]
       salt_to_dbs: {salt_hex: [rel_path, ...]}
     """
@@ -56,9 +56,9 @@ def collect_db_files(db_dir):
 
 def scan_memory_for_keys(data, hex_re, db_files, salt_to_dbs, key_map,
                          remaining_salts, base_addr, pid, print_fn):
-    """扫描一段内存数据，匹配 hex 模式并验证密钥。
+    """메모리에서 16진수 패턴을 찾아 키를 검증합니다.
 
-    返回本次扫描匹配到的 hex 模式数量。
+    이번 스캔에서 찾은 16진수 패턴 수를 반환합니다.
     """
     matches = 0
     for m in hex_re.finditer(data):
@@ -79,8 +79,8 @@ def scan_memory_for_keys(data, hex_re, db_files, salt_to_dbs, key_map,
                         dbs = salt_to_dbs[salt_hex]
                         print_fn(f"\n  [FOUND] salt={salt_hex}")
                         print_fn(f"    enc_key={enc_key_hex}")
-                        print_fn(f"    PID={pid} 地址: 0x{addr:016X}")
-                        print_fn(f"    数据库: {', '.join(dbs)}")
+                        print_fn(f"    PID={pid} 주소: 0x{addr:016X}")
+                        print_fn(f"    데이터베이스: {', '.join(dbs)}")
                         break
 
         elif hex_len == 64:
@@ -95,8 +95,8 @@ def scan_memory_for_keys(data, hex_re, db_files, salt_to_dbs, key_map,
                     dbs = salt_to_dbs[salt_hex_db]
                     print_fn(f"\n  [FOUND] salt={salt_hex_db}")
                     print_fn(f"    enc_key={enc_key_hex}")
-                    print_fn(f"    PID={pid} 地址: 0x{addr:016X}")
-                    print_fn(f"    数据库: {', '.join(dbs)}")
+                    print_fn(f"    PID={pid} 주소: 0x{addr:016X}")
+                    print_fn(f"    데이터베이스: {', '.join(dbs)}")
                     break
 
         elif hex_len > 96 and hex_len % 2 == 0:
@@ -111,19 +111,19 @@ def scan_memory_for_keys(data, hex_re, db_files, salt_to_dbs, key_map,
                         dbs = salt_to_dbs[salt_hex]
                         print_fn(f"\n  [FOUND] salt={salt_hex} (long hex {hex_len})")
                         print_fn(f"    enc_key={enc_key_hex}")
-                        print_fn(f"    PID={pid} 地址: 0x{addr:016X}")
-                        print_fn(f"    数据库: {', '.join(dbs)}")
+                        print_fn(f"    PID={pid} 주소: 0x{addr:016X}")
+                        print_fn(f"    데이터베이스: {', '.join(dbs)}")
                         break
 
     return matches
 
 
 def cross_verify_keys(db_files, salt_to_dbs, key_map, print_fn):
-    """用已找到的 key 交叉验证未匹配的 salt。"""
+    """찾은 키를 사용해 아직 일치하는 키가 없는 솔트를 교차 검증합니다."""
     missing_salts = set(salt_to_dbs.keys()) - set(key_map.keys())
     if not missing_salts or not key_map:
         return
-    print_fn(f"\n还有 {len(missing_salts)} 个 salt 未匹配，尝试交叉验证...")
+    print_fn(f"\n아직 일치하는 키가 없는 솔트 {len(missing_salts)}개를 교차 검증합니다...")
     for salt_hex in list(missing_salts):
         for rel, path, sz, s, page1 in db_files:
             if s == salt_hex:
@@ -131,29 +131,29 @@ def cross_verify_keys(db_files, salt_to_dbs, key_map, print_fn):
                     enc_key = bytes.fromhex(known_key_hex)
                     if verify_enc_key(enc_key, page1):
                         key_map[salt_hex] = known_key_hex
-                        print_fn(f"  [CROSS] salt={salt_hex} 可用 key from salt={known_salt}")
+                        print_fn(f"  [CROSS] salt={known_salt}의 키를 salt={salt_hex}에 사용할 수 있습니다")
                         missing_salts.discard(salt_hex)
                 break
 
 
 def save_results(db_files, salt_to_dbs, key_map, output_path, print_fn):
-    """保存密钥结果到 JSON 文件。
+    """찾은 키를 JSON 파일에 저장합니다.
 
     Args:
-        db_files: collect_db_files 返回的 db_files
-        salt_to_dbs: collect_db_files 返回的 salt_to_dbs
+        db_files: collect_db_files가 반환한 db_files
+        salt_to_dbs: collect_db_files가 반환한 salt_to_dbs
         key_map: {salt_hex: enc_key_hex}
-        output_path: 输出 JSON 文件路径
-        print_fn: 日志输出函数
+        output_path: 출력 JSON 파일 경로
+        print_fn: 로그 출력 함수
 
     Returns:
-        dict: salt_hex -> enc_key_hex 映射
+        dict: salt_hex -> enc_key_hex 매핑
 
     Raises:
-        RuntimeError: 未提取到任何密钥
+        RuntimeError: 추출한 키가 없습니다
     """
     print_fn(f"\n{'=' * 60}")
-    print_fn(f"结果: {len(key_map)}/{len(salt_to_dbs)} salts 找到密钥")
+    print_fn(f"결과: 솔트 {len(salt_to_dbs)}개 중 {len(key_map)}개의 키를 찾았습니다")
 
     result = {}
     for rel, path, sz, salt_hex, page1 in db_files:
@@ -168,16 +168,16 @@ def save_results(db_files, salt_to_dbs, key_map, output_path, print_fn):
             print_fn(f"  MISSING: {rel} (salt={salt_hex})")
 
     if not result:
-        print_fn(f"\n[!] 未提取到任何密钥")
-        raise RuntimeError("未能从任何微信进程中提取到密钥")
+        print_fn(f"\n[!] 추출한 키가 없습니다")
+        raise RuntimeError("위챗 프로세스에서 키를 추출할 수 없습니다")
 
     with open(output_path, 'w', encoding='utf-8') as f:
         json.dump(result, f, indent=2, ensure_ascii=False)
-    print_fn(f"\n密钥保存到: {output_path}")
+    print_fn(f"\n키 저장 경로: {output_path}")
 
     missing = [rel for rel, path, sz, salt_hex, page1 in db_files if salt_hex not in key_map]
     if missing:
-        print_fn(f"\n未找到密钥的数据库:")
+        print_fn(f"\n키를 찾지 못한 데이터베이스:")
         for rel in missing:
             print_fn(f"  {rel}")
 

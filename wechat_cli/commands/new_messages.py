@@ -1,4 +1,4 @@
-"""get-new-messages 命令 — 增量消息查询，状态持久化到磁盘"""
+"""get-new-messages 명령 — 새 메시지 조회 및 상태를 디스크에 저장"""
 
 import json
 import os
@@ -33,24 +33,24 @@ def _save_last_state(state):
 
 
 @click.command("new-messages")
-@click.option("--format", "fmt", default="json", type=click.Choice(["json", "text"]), help="输出格式")
+@click.option("--format", "fmt", default="json", type=click.Choice(["json", "text"]), help="출력 형식")
 @click.pass_context
 def new_messages(ctx, fmt):
-    """获取自上次调用以来的新消息
+    """지난 실행 이후의 새 메시지 가져오기
 
     \b
-    示例:
-      wechat-cli new-messages               # 首次: 返回未读消息并记录状态
-      wechat-cli new-messages               # 再次: 仅返回新增消息
-      wechat-cli new-messages --format text  # 纯文本输出
+    예시
+      wechat-cli new-messages               # 첫 실행 시 읽지 않은 메시지를 반환하고 상태 저장
+      wechat-cli new-messages               # 이후 실행 시 새 메시지만 반환
+      wechat-cli new-messages --format text  # 일반 텍스트로 출력
     \b
-    状态文件: ~/.wechat-cli/last_check.json (删除此文件可重置)
+    상태 파일 ~/.wechat-cli/last_check.json (이 파일을 삭제하면 상태가 초기화됩니다)
     """
     app = ctx.obj
 
     path = app.cache.get(os.path.join("session", "session.db"))
     if not path:
-        click.echo("错误: 无法解密 session.db", err=True)
+        click.echo("오류: session.db를 복호화할 수 없습니다", err=True)
         ctx.exit(3)
 
     names = get_contact_names(app.cache, app.decrypted_dir)
@@ -74,7 +74,7 @@ def new_messages(ctx, fmt):
     last_state = _load_last_state()
 
     if not last_state:
-        # 首次调用：保存状态，返回未读
+        # 첫 실행 시 상태를 저장하고 읽지 않은 메시지를 반환
         _save_last_state({u: s['timestamp'] for u, s in curr_state.items()})
 
         unread_msgs = []
@@ -84,7 +84,7 @@ def new_messages(ctx, fmt):
                 is_group = '@chatroom' in username
                 summary = s['summary']
                 if isinstance(summary, bytes):
-                    summary = decompress_content(summary, 4) or '(压缩内容)'
+                    summary = decompress_content(summary, 4) or '(압축된 내용)'
                 if isinstance(summary, str) and ':\n' in summary:
                     summary = summary.split(':\n', 1)[1]
                 time_str = datetime.fromtimestamp(s['timestamp']).strftime('%H:%M')
@@ -105,14 +105,14 @@ def new_messages(ctx, fmt):
             if unread_msgs:
                 lines = []
                 for m in unread_msgs:
-                    tag = " [群]" if m['is_group'] else ""
-                    lines.append(f"[{m['time']}] {m['chat']}{tag} ({m['unread']}条未读): {m['last_message']}")
-                output(f"当前 {len(unread_msgs)} 个未读会话:\n\n" + "\n".join(lines), 'text')
+                    tag = " [그룹]" if m['is_group'] else ""
+                    lines.append(f"[{m['time']}] {m['chat']}{tag} ({m['unread']}개 읽지 않음): {m['last_message']}")
+                output(f"읽지 않은 대화 {len(unread_msgs)}개\n\n" + "\n".join(lines), 'text')
             else:
-                output("当前无未读消息（已记录状态，下次调用将返回新消息）", 'text')
+                output("읽지 않은 메시지가 없습니다. 다음 실행 시 새 메시지를 가져옵니다.", 'text')
         return
 
-    # 后续调用：对比差异
+    # 이후 실행 시 변경 사항 비교
     new_msgs = []
     for username, s in curr_state.items():
         prev_ts = last_state.get(username, 0)
@@ -121,7 +121,7 @@ def new_messages(ctx, fmt):
             is_group = '@chatroom' in username
             summary = s['summary']
             if isinstance(summary, bytes):
-                summary = decompress_content(summary, 4) or '(压缩内容)'
+                summary = decompress_content(summary, 4) or '(압축된 내용)'
             if isinstance(summary, str) and ':\n' in summary:
                 summary = summary.split(':\n', 1)[1]
 
@@ -148,16 +148,16 @@ def new_messages(ctx, fmt):
         output({'first_call': False, 'new_count': len(new_msgs), 'messages': new_msgs}, 'json')
     else:
         if not new_msgs:
-            output("无新消息", 'text')
+            output("새 메시지가 없습니다", 'text')
         else:
             lines = []
             for m in new_msgs:
                 entry = f"[{m['time']}] {m['chat']}"
                 if m['is_group']:
-                    entry += " [群]"
+                    entry += " [그룹]"
                 entry += f": {m['msg_type']}"
                 if m['sender']:
                     entry += f" ({m['sender']})"
                 entry += f" - {m['last_message']}"
                 lines.append(entry)
-            output(f"{len(new_msgs)} 条新消息:\n\n" + "\n".join(lines), 'text')
+            output(f"{len(new_msgs)}개의 새 메시지:\n\n" + "\n".join(lines), 'text')

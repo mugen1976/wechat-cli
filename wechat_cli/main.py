@@ -1,4 +1,4 @@
-"""wechat-cli 入口"""
+"""wechat-cli 진입점"""
 
 import sys
 
@@ -12,24 +12,24 @@ _VERSION = "0.2.4"
 @click.group()
 @click.version_option(version=_VERSION, prog_name="wechat-cli")
 @click.option("--config", "config_path", default=None, envvar="WECHAT_CLI_CONFIG",
-              help="config.json 路径（默认自动查找）")
+              help="config.json 경로 (기본값은 자동 탐색)")
 @click.pass_context
 def cli(ctx, config_path):
-    """WeChat CLI — 查询微信消息、联系人等数据
+    """위챗 메시지, 연락처 등 로컬 데이터를 조회합니다.
 
     \b
-    使用示例:
-      wechat-cli init                                # 首次使用：提取密钥
-      wechat-cli sessions                            # 最近会话列表
-      wechat-cli sessions --limit 10                 # 最近 10 个会话
-      wechat-cli history "张三" --limit 20          # 查看张三的最近 20 条消息
-      wechat-cli history "AI交流群" --start-time "2026-04-01"  # 指定时间范围
-      wechat-cli search "Claude" --chat "AI交流群"   # 在指定群里搜索关键词
-      wechat-cli search "你好" --limit 50           # 全局搜索
-      wechat-cli contacts --query "李"              # 搜索联系人
-      wechat-cli new-messages                       # 获取增量新消息
+    사용 예시
+      wechat-cli init                                # 처음 사용할 때 키 추출
+      wechat-cli sessions                            # 최근 대화 목록
+      wechat-cli sessions --limit 10                 # 최근 대화 10개
+      wechat-cli history "김민수" --limit 20          # 김민수와 주고받은 최근 메시지 20개
+      wechat-cli history "AI 모임" --start-time "2026-04-01"  # 시간 범위 지정
+      wechat-cli search "Claude" --chat "AI 모임"   # 지정한 그룹 채팅에서 검색어 찾기
+      wechat-cli search "안녕하세요" --limit 50           # 전체 메시지에서 검색
+      wechat-cli contacts --query "김"              # 연락처 검색
+      wechat-cli new-messages                       # 지난 조회 이후 새 메시지 가져오기
     """
-    # init/version 命令不需要 AppContext
+    # init과 version 명령은 AppContext 없이 실행
     if ctx.invoked_subcommand in ("init", "version"):
         return
 
@@ -39,11 +39,11 @@ def cli(ctx, config_path):
         click.echo(str(e), err=True)
         sys.exit(1)
     except Exception as e:
-        click.echo(f"初始化失败: {e}", err=True)
+        click.echo(f"초기화 실패: {e}", err=True)
         sys.exit(1)
 
 
-# 注册子命令
+# 하위 명령 등록
 from .commands.init import init
 from .commands.sessions import sessions
 from .commands.history import history

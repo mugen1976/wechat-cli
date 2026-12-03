@@ -1,4 +1,4 @@
-"""输出格式化 — JSON (大模型友好) / Text (人类可读)"""
+"""출력 형식 지정 (구조화된 JSON 또는 일반 텍스트)"""
 
 import json
 import sys

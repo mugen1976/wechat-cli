@@ -1,4 +1,4 @@
-"""联系人管理 — 加载、缓存、模糊匹配"""
+"""연락처 불러오기, 캐싱, 유사 검색"""
 
 import os
 import re
@@ -90,13 +90,13 @@ def get_self_username(db_dir, cache, decrypted_dir):
 
 
 def get_group_members(chatroom_username, cache, decrypted_dir):
-    """获取群聊成员列表。
+    """그룹 채팅 참여자 목록을 가져옵니다.
 
-    通过 contact.db 的 chatroom_member 关联表查询。
+    contact.db의 chatroom_member 연결 테이블에서 조회합니다.
 
     Returns:
         dict: {'members': [...], 'owner': str}
-        每个 member: {'username': ..., 'nick_name': ..., 'remark': ..., 'display_name': ...}
+        각 참여자: {'username': ..., 'nick_name': ..., 'remark': ..., 'display_name': ...}
     """
     pre_decrypted = os.path.join(decrypted_dir, "contact", "contact.db")
     if os.path.exists(pre_decrypted):
@@ -110,26 +110,26 @@ def get_group_members(chatroom_username, cache, decrypted_dir):
     names = get_contact_names(cache, decrypted_dir)
     conn = sqlite3.connect(db_path)
     try:
-        # 1. 找到 chatroom 的 contact.id
+        # 1. chatroom의 contact.id 찾기
         row = conn.execute("SELECT id FROM contact WHERE username = ?", (chatroom_username,)).fetchone()
         if not row:
             return {'members': [], 'owner': ''}
         room_id = row[0]
 
-        # 2. 获取群主
+        # 2. 그룹 관리자 확인
         owner = ''
         owner_row = conn.execute("SELECT owner FROM chat_room WHERE id = ?", (room_id,)).fetchone()
         if owner_row and owner_row[0]:
             owner = names.get(owner_row[0], owner_row[0])
 
-        # 3. 获取成员 ID 列表
+        # 3. 참여자 ID 목록 가져오기
         member_ids = [r[0] for r in conn.execute(
             "SELECT member_id FROM chatroom_member WHERE room_id = ?", (room_id,)
         ).fetchall()]
         if not member_ids:
             return {'members': [], 'owner': owner}
 
-        # 4. 批量查询成员信息
+        # 4. 참여자 정보 일괄 조회
         placeholders = ','.join('?' * len(member_ids))
         members = []
         for uid, username, nick, remark in conn.execute(
@@ -144,7 +144,7 @@ def get_group_members(chatroom_username, cache, decrypted_dir):
                 'display_name': display,
             })
 
-        # 按 display_name 排序，群主排最前
+        # 그룹 관리자를 맨 앞에 두고 나머지는 display_name으로 정렬
         members.sort(key=lambda m: (0 if m['username'] == (owner_row[0] if owner_row else '') else 1, m['display_name']))
 
         return {'members': members, 'owner': owner}
@@ -153,10 +153,10 @@ def get_group_members(chatroom_username, cache, decrypted_dir):
 
 
 def get_contact_detail(username, cache, decrypted_dir):
-    """获取联系人详情。
+    """연락처 상세 정보를 가져옵니다.
 
     Returns:
-        dict or None: 联系人详细信息
+        dict or None: 연락처 상세 정보
     """
     pre_decrypted = os.path.join(decrypted_dir, "contact", "contact.db")
     if os.path.exists(pre_decrypted):
